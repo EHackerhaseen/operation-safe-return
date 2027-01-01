@@ -6,17 +6,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Operation: Safe Return</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#10251c;color:white;font-family:Arial,sans-serif;overflow:hidden}
-#game{display:block;width:100vw;height:100vh;touch-action:none}
+*{box-sizing:border-box}
+body{margin:0;background:#101c2b;color:white;font-family:Arial;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
 #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;flex-wrap:wrap}
-.pill{background:#10251ddd;border:2px solid #f5c451;border-radius:14px;padding:9px 13px;font-weight:bold;font-size:14px}
-#overlay{position:fixed;inset:0;background:#07170edc;display:flex;align-items:center;justify-content:center;padding:20px}
-.panel{width:min(520px,100%);background:#173b2b;border:3px solid #f5c451;border-radius:22px;padding:25px;text-align:center;box-shadow:0 15px 50px #0008}
-h1{color:#ffd45c;margin:5px 0 12px;font-size:clamp(28px,6vw,48px)}
-p{line-height:1.5;color:#e5f0e7}button{border:0;border-radius:12px;background:#ffc94d;color:#24301b;font-size:17px;font-weight:bold;padding:13px 24px;cursor:pointer;margin:8px}
-#touch{position:fixed;bottom:18px;left:15px;right:15px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
-.pad,.actions{display:grid;gap:6px;pointer-events:auto}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px)}.actions{grid-template-columns:repeat(2,58px)}
-#touch button{margin:0;padding:8px;background:#173b2bdc;color:white;border:2px solid #f5c451;font-size:13px;touch-action:none}
+.pill{background:#10243ddd;border:2px solid #f7c95b;border-radius:13px;padding:9px 13px;font-weight:bold;font-size:14px}
+#overlay{position:fixed;inset:0;background:#071321dc;display:flex;align-items:center;justify-content:center;padding:18px}
+.panel{width:min(540px,100%);background:linear-gradient(145deg,#24496a,#142b45);border:3px solid #f7c95b;border-radius:22px;padding:24px;text-align:center;box-shadow:0 15px 50px #0009}
+h1{color:#ffd45c;font-size:clamp(28px,6vw,48px);margin:6px}
+p{line-height:1.5;color:#e5eff8}
+button{border:0;border-radius:12px;background:#ffc94d;color:#24301b;font-size:16px;font-weight:bold;padding:12px 18px;cursor:pointer;margin:5px}
+#touch{position:fixed;bottom:14px;left:12px;right:12px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.pad,.actions{display:flex;gap:7px;pointer-events:auto}
+#touch button{margin:0;padding:12px 14px;background:#173b5be8;color:white;border:2px solid #f5c451;touch-action:none}
 @media(pointer:coarse){#touch{display:flex}}
 </style>
 </head>
@@ -29,86 +31,290 @@ p{line-height:1.5;color:#e5f0e7}button{border:0;border-radius:12px;background:#f
 <div id="overlay">
  <div class="panel">
   <h1>OPERATION:<br>SAFE RETURN</h1>
-  <p id="intro">A rescue team is trapped behind enemy lines. Reach the hostages, protect them and guide everyone to the extraction zone.</p>
-  <p><b>Controls:</b> WASD / Arrow Keys to move · Space to pulse · E to rescue</p>
+  <p>A dangerous rescue mission begins. Fight through enemy territory, rescue civilians and bring everyone safely home.</p>
+  <p><b>Controls:</b> A/D or ←/→ Move · W/↑ Jump · SPACE Fire · E Rescue</p>
   <button id="start">START MISSION</button>
  </div>
 </div>
 <div id="touch">
  <div class="pad">
-  <span></span><button data-key="ArrowUp">▲</button><span></span>
-  <button data-key="ArrowLeft">◀</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button>
+  <button data-key="ArrowLeft">◀</button>
+  <button data-key="ArrowRight">▶</button>
+  <button data-key="Space">FIRE</button>
  </div>
- <div class="actions"><button data-key="Space">PULSE</button><button data-key="KeyE">RESCUE</button></div>
+ <div class="actions">
+  <button data-key="ArrowUp">JUMP</button>
+  <button data-key="KeyE">RESCUE</button>
+ </div>
 </div>
 <script>
 (()=>{
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-let W=960,H=540,player,hostages,enemies,shots,keys={},score=0,health=100,mission=1,rescued=0,playing=false,won=false;
-const names=['JUNGLE RESCUE','DESERT OUTPOST','MOUNTAIN BASE','RIVER FORTRESS','ABANDONED VILLAGE','FOREST PRISON','INDUSTRIAL ZONE','ENEMY HEADQUARTERS','NIGHT RESCUE','FINAL EXTRACTION'];
-let lastShot=0,lastTime=0;
-function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*d;canvas.height=innerHeight*d;W=canvas.width;H=canvas.height;ctx.setTransform(d,0,0,d,0,0);W=innerWidth;H=innerHeight}
-addEventListener('resize',resize);resize();
-function reset(){
- player={x:90,y:H/2,r:16,speed:220,dir:0};rescued=0;shots=[];
- hostages=Array.from({length:3},(_,i)=>({x:W*.43+i*65,y:H*.30+(i%2)*H*.35,rescued:false}));
- enemies=Array.from({length:mission+2},(_,i)=>({x:W*.58+(i%3)*75,y:90+((i*113)%(H-150)),dir:i%2?1:-1,base:90+((i*113)%(H-150)),phase:i}));
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+let W=innerWidth,H=innerHeight,dpr=1;
+let player,enemies,hostages,shots,keys={},camera=0;
+let score=0,health=100,mission=1,rescued=0,playing=false;
+let lastShot=0,lastTime=0,worldWidth=2400;
+const names=["JUNGLE RESCUE","DESERT OUTPOST","MOUNTAIN BASE","RIVER FORTRESS","ABANDONED VILLAGE","FOREST PRISON","INDUSTRIAL ZONE","ENEMY HEADQUARTERS","NIGHT RESCUE","FINAL EXTRACTION"];
+const skies=["#80c9ed","#e9b76c","#9eb7c8","#78c9c5","#d5a18a","#83ad91","#8999a6","#687c9d","#172c50","#e7a86f"];
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);
+ canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;
+ W=innerWidth;H=innerHeight;
+ ctx.setTransform(dpr,0,0,dpr,0,0);
 }
-function round(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
-function text(t,x,y,size=16,color='white'){ctx.fillStyle=color;ctx.font=`bold ${size}px Arial`;ctx.fillText(t,x,y)}
+addEventListener("resize",resize);resize();
+const ground=()=>H*.82;
+function reset(){
+ worldWidth=Math.max(2200,W*2.5);
+ player={x:80,y:ground(),vx:0,vy:0,face:1,onGround:true,walk:0};
+ rescued=0;shots=[];camera=0;
+ hostages=[.42,.64,.84].map((p,i)=>({x:worldWidth*p,y:ground(),rescued:false,follow:i}));
+ enemies=Array.from({length:mission+3},(_,i)=>({
+  x:W*.55+i*(worldWidth-W*.55)/(mission+3),
+  y:ground(),dir:i%2?1:-1,baseX:W*.55+i*(worldWidth-W*.55)/(mission+3),
+  alive:true,phase:i*2
+ }));
+}
+function rr(x,y,w,h,r,c){
+ ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+}
+function circle(x,y,r,c){
+ ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+}
+function line(x1,y1,x2,y2,c,w=3){
+ ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+}
+function drawPerson(x,y,face,type,walk=0){
+ ctx.save();ctx.translate(x,y);ctx.scale(face,1);
+ const enemy=type==="enemy",hostage=type==="hostage";
+ const skin=hostage?"#d99b72":"#e9b58c";
+ const shirt=enemy?"#8c3436":hostage?"#d5a23d":"#386b48";
+ const pants=enemy?"#343c43":hostage?"#47536a":"#34465a";
+ const bob=Math.sin(walk)*2;
+ // shadow
+ ctx.globalAlpha=.22;circle(0,2,19,"#101820");ctx.globalAlpha=1;
+ // legs and boots
+ const step=Math.sin(walk)*5;
+ line(-6,-22,-8+step,-5,pants,8);
+ line(6,-22,8-step,-5,pants,8);
+ rr(-16+step,-8,12,6,3,"#202a30");
+ rr(5-step,-8,13,6,3,"#202a30");
+ // body
+ rr(-13,-58+bob,26,39,7,shirt);
+ // belt
+ rr(-12,-26,24,5,2,enemy?"#242a2d":"#c2a55e");
+ // arms
+ line(-11,-51,-17,-34,shirt,8);
+ line(11,-51,17,-38,shirt,8);
+ circle(-17,-33,4,skin);circle(17,-37,4,skin);
+ if(!hostage){
+  // rifle held forward
+  line(10,-43,32,-43,"#202a2e",5);
+  line(20,-43,27,-34,"#202a2e",3);
+  rr(25,-47,13,4,2,"#5a6870");
+ }else{
+  line(10,-49,16,-34,shirt,7);
+ }
+ // neck
+ rr(-5,-65,10,10,3,skin);
+ // head, ears
+ circle(0,-76+bob,13,skin);
+ circle(-12,-76+bob,3,skin);circle(12,-76+bob,3,skin);
+ // hair / helmet
+ if(hostage){
+  ctx.beginPath();ctx.arc(0,-79+bob,13,Math.PI,Math.PI*2);ctx.fillStyle="#49332c";ctx.fill();
+ }else{
+  circle(0,-86+bob,13,enemy?"#4d4137":"#344d36");
+  rr(-14,-84+bob,28,7,4,enemy?"#594a40":"#476c45");
+  rr(-11,-91+bob,22,8,5,enemy?"#725b4a":"#66834b");
+ }
+ // face
+ circle(-4,-77+bob,1.7,"#252525");circle(4,-77+bob,1.7,"#252525");
+ line(-3,-69+bob,3,-69+bob,"#7d3d34",1.5);
+ if(!hostage){
+  // shoulder badge
+  circle(-9,-51+bob,3,"#e4c45d");
+ }
+ ctx.restore();
+}
+function background(){
+ const g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,skies[(mission-1)%skies.length]);
+ g.addColorStop(1,"#d9dfb5");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // distant hills
+ for(let i=0;i<8;i++){
+  let x=((i*390-camera*.25)%(W+450)+W+450)%(W+450)-100;
+  ctx.fillStyle=mission===9?"#182a48":"#63866a";
+  ctx.beginPath();ctx.moveTo(x,ground());ctx.lineTo(x+170,ground()-130-(i%3)*35);
+  ctx.lineTo(x+360,ground());ctx.fill();
+ }
+ // scenery
+ for(let i=0;i<12;i++){
+  let x=((i*260-camera*.55)%(W+300)+W+300)%(W+300)-100;
+  if(mission%3===1){
+   rr(x+18,ground()-105,75,105,5,"#9b7654");
+   rr(x+35,ground()-85,18,24,3,"#31465a");
+   rr(x+62,ground()-85,18,24,3,"#31465a");
+   rr(x+5,ground()-120,100,18,4,"#536b43");
+  }else{
+   rr(x+25,ground()-80,95,80,5,"#a87957");
+   rr(x+40,ground()-65,22,35,3,"#394d59");
+   rr(x+78,ground()-65,22,35,3,"#394d59");
+   rr(x+12,ground()-90,120,12,3,"#6e5745");
+  }
+ }
+ // ground
+ ctx.fillStyle=mission%2?"#597b43":"#a78b57";
+ ctx.fillRect(0,ground(),W,H-ground());
+ ctx.fillStyle="#344b32";ctx.fillRect(0,ground(),W,9);
+ for(let i=0;i<40;i++){
+  let x=((i*83-camera)%(W+30)+W+30)%(W+30);
+  line(x,ground()+15,x+5,ground()+8,"#d6c18b",2);
+ }
+}
 function draw(){
- ctx.clearRect(0,0,W,H);
- ctx.fillStyle=mission%2?'#6bbf59':'#d6b76b';ctx.fillRect(0,0,W,H);
- // cartoon terrain
- for(let i=0;i<35;i++){let x=(i*173)%W,y=(i*97)%H;ctx.fillStyle=mission%2?'#398447':'#b48b4c';ctx.beginPath();ctx.arc(x,y,12+(i%4)*3,0,7);ctx.fill()}
- // path
- ctx.strokeStyle=mission%2?'#b7a16b':'#ead39b';ctx.lineWidth=75;ctx.beginPath();ctx.moveTo(0,H*.52);ctx.bezierCurveTo(W*.3,H*.2,W*.65,H*.8,W,H*.5);ctx.stroke();
- // cover rocks
- for(let i=0;i<7;i++){let x=W*(.18+i*.105),y=H*(i%2?.22:.72);round(x,y,45,28,12,'#687c56');round(x+6,y+5,25,8,5,'#87966c')}
- // extraction
- ctx.fillStyle='#36d9a0';ctx.globalAlpha=.28;ctx.beginPath();ctx.arc(W-75,H/2,48,0,7);ctx.fill();ctx.globalAlpha=1;
- text('EXTRACTION',W-130,H/2-58,13,'#063b2c');
+ ctx.clearRect(0,0,W,H);background();
+ ctx.save();ctx.translate(-camera,0);
+ // obstacles / crates
+ for(let i=0;i<9;i++){
+  let x=260+i*245;
+  rr(x,ground()-42,42,42,5,"#8b6038");
+  line(x+5,ground()-37,x+37,ground()-5,"#c18a4d",3);
+  line(x+37,ground()-37,x+5,ground()-5,"#c18a4d",3);
+ }
+ // extraction marker
+ let ex=worldWidth-100;
+ rr(ex-45,ground()-90,90,90,12,"#32cda1");
+ ctx.globalAlpha=.22;rr(ex-40,ground()-85,80,80,10,"#ffffff");ctx.globalAlpha=1;
+ ctx.fillStyle="#123e38";ctx.font="bold 15px Arial";ctx.fillText("EXTRACTION",ex-48,ground()-102);
  // hostages
- hostages.forEach(h=>{if(h.rescued)return;ctx.fillStyle='#f4d4a0';ctx.beginPath();ctx.arc(h.x,h.y-12,9,0,7);ctx.fill();round(h.x-9,h.y-4,18,23,6,'#f0b74e');text('!',h.x-4,h.y-13,13,'#fff')});
+ hostages.forEach(h=>{
+  if(!h.rescued)drawPerson(h.x,h.y,1,"hostage",0);
+  else{
+   // rescued civilians follow behind player
+   h.x+=(player.x-45-h.x)*.08;
+   h.y=ground();
+   drawPerson(h.x,h.y,1,"hostage",player.walk);
+  }
+ });
  // enemies
- enemies.forEach(e=>{ctx.fillStyle='#e45c54';ctx.beginPath();ctx.arc(e.x,e.y-9,11,0,7);ctx.fill();round(e.x-12,e.y,24,23,6,'#9e3434');ctx.fillStyle='#222';ctx.fillRect(e.x-18,e.y+26,36,3)});
- // shots
- shots.forEach(s=>{ctx.fillStyle='#75f7ff';ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill()});
+ enemies.forEach(e=>{
+  if(e.alive)drawPerson(e.x,e.y,e.dir,"enemy",performance.now()/130+e.phase);
+ });
+ // bullets
+ shots.forEach(s=>{
+  circle(s.x,s.y-43,5,"#ffe46a");
+  circle(s.x,s.y-43,2,"#ffffff");
+  line(s.x-8,s.y-43,s.x+8,s.y-43,"#ff9d39",2);
+ });
  // player
- ctx.fillStyle='#f4d5a4';ctx.beginPath();ctx.arc(player.x,player.y-13,11,0,7);ctx.fill();
- round(player.x-13,player.y-3,26,29,7,'#2376c8');round(player.x-15,player.y-19,30,7,4,'#d8b64b');
- ctx.fillStyle='#172d27';ctx.fillRect(player.x-7,player.y+24,6,9);ctx.fillRect(player.x+3,player.y+24,6,9);
- if(hostages.some(h=>!h.rescued&&Math.hypot(h.x-player.x,h.y-player.y)<40))text('PRESS E TO RESCUE',player.x-55,player.y-42,12,'#fff');
+ drawPerson(player.x,player.y,player.face,"player",player.walk);
+ ctx.restore();
 }
 function update(dt){
  if(!playing)return;
- let dx=0,dy=0;
- if(keys.ArrowLeft||keys.KeyA)dx--;if(keys.ArrowRight||keys.KeyD)dx++;
- if(keys.ArrowUp||keys.KeyW)dy--;if(keys.ArrowDown||keys.KeyS)dy++;
- if(dx||dy){let l=Math.hypot(dx,dy);player.x+=dx/l*player.speed*dt;player.y+=dy/l*player.speed*dt;player.dir=Math.atan2(dy,dx)}
- player.x=Math.max(18,Math.min(W-18,player.x));player.y=Math.max(35,Math.min(H-20,player.y));
- hostages.forEach(h=>{if(h.rescued){h.x+=(player.x-35-h.x)*Math.min(1,dt*3);h.y+=(player.y-h.y)*Math.min(1,dt*3)}});
- enemies.forEach(e=>{e.y=e.base+Math.sin(performance.now()/700+e.phase)*40;e.x+=e.dir*25*dt;if(e.x<W*.5||e.x>W*.9)e.dir*=-1;
- if(Math.hypot(e.x-player.x,e.y-player.y)<25){health-=12*dt;if(health<=0)end(false)}});
- shots.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt;enemies.forEach((e,i)=>{if(Math.hypot(e.x-s.x,e.y-s.y)<20){enemies.splice(i,1);s.dead=true;score+=10}})});
- shots=shots.filter(s=>!s.dead&&s.x>0&&s.x<W&&s.y>0&&s.y<H);
- if(rescued===3&&Math.hypot(player.x-(W-75),player.y-H/2)<48)end(true);
- document.getElementById('stats').textContent=`❤️ ${Math.max(0,Math.ceil(health))} | ⭐ ${score} | 👥 ${rescued}/3`;
+ let left=keys.ArrowLeft||keys.KeyA,right=keys.ArrowRight||keys.KeyD;
+ if(left){player.vx=-260;player.face=-1}
+ else if(right){player.vx=260;player.face=1}
+ else player.vx*=.78;
+ player.x+=player.vx*dt;
+ player.x=Math.max(25,Math.min(worldWidth-40,player.x));
+ if(Math.abs(player.vx)>20)player.walk+=dt*12;
+ player.vy+=1100*dt;player.y+=player.vy*dt;
+ if(player.y>=ground()){player.y=ground();player.vy=0;player.onGround=true}
+ if(player.x-camera>W*.62)camera=Math.min(worldWidth-W,player.x-W*.62);
+ if(player.x-camera<W*.25)camera=Math.max(0,player.x-W*.25);
+ enemies.forEach(e=>{
+  if(!e.alive)return;
+  e.x+=e.dir*(25+mission*3)*dt;
+  if(Math.abs(e.x-e.baseX)>65)e.dir*=-1;
+  if(Math.abs(e.x-player.x)<30&&Math.abs(e.y-player.y)<15){
+   health-=17*dt;
+   if(health<=0)finish(false);
+  }
+  if(Math.abs(e.x-player.x)<300&&Math.random()<.003){
+   // enemy alert movement
+   e.dir=player.x>e.x?1:-1;
+  }
+ });
+ shots.forEach(s=>{
+  s.x+=s.vx*dt;
+  enemies.forEach(e=>{
+   if(e.alive&&Math.abs(e.x-s.x)<20&&Math.abs(e.y-s.y)<40){
+    e.alive=false;s.dead=true;score+=20;
+   }
+  });
+ });
+ shots=shots.filter(s=>!s.dead&&s.x>camera-50&&s.x<camera+W+50);
+ if(rescued===3&&player.x>worldWidth-180)finish(true);
+ document.getElementById("stats").textContent=`❤️ ${Math.max(0,Math.ceil(health))} | ⭐ ${score} | 👥 ${rescued}/3`;
 }
-function pulse(){let now=Date.now();if(!playing||now-lastShot<450)return;lastShot=now;shots.push({x:player.x,y:player.y,vx:Math.cos(player.dir)*430,vy:Math.sin(player.dir)*430})}
-function rescue(){if(!playing)return;hostages.forEach(h=>{if(!h.rescued&&Math.hypot(h.x-player.x,h.y-player.y)<48){h.rescued=true;rescued++;score+=50}})}
-function end(success){
- playing=false;const panel=document.querySelector('.panel');document.getElementById('overlay').style.display='flex';
- if(success){if(mission>=10){panel.innerHTML=`<h1>MISSION COMPLETE!</h1><p>You brought everyone home. Final score: ${score}</p><button onclick="location.reload()">PLAY AGAIN</button>`}
- else panel.innerHTML=`<h1>RESCUE SUCCESS!</h1><p>Mission ${mission} complete! Score: ${score}</p><button id="next">NEXT MISSION</button>`;
- document.getElementById('next')?.addEventListener('click',()=>{mission++;document.getElementById('mission').textContent=`MISSION ${mission}: ${names[mission-1]}`;document.getElementById('overlay').style.display='none';health=Math.min(100,health+20);reset();playing=true;lastTime=performance.now()});
- }else panel.innerHTML=`<h1>MISSION FAILED</h1><p>Your team needs you. Score: ${score}</p><button onclick="location.reload()">RETRY</button>`;
+function jump(){
+ if(playing&&player.onGround){player.vy=-480;player.onGround=false}
 }
-function loop(t){let dt=Math.min((t-lastTime)/1000||0,.04);lastTime=t;update(dt);draw();requestAnimationFrame(loop)}
-document.getElementById('start').onclick=()=>{document.getElementById('overlay').style.display='none';document.getElementById('mission').textContent=`MISSION ${mission}: ${names[0]}`;reset();playing=true;lastTime=performance.now()};
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();pulse()}if(e.code==='KeyE')rescue()});
-addEventListener('keyup',e=>keys[e.code]=false);
-document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='Space')pulse();if(k==='KeyE')rescue()});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+function fire(){
+ const now=Date.now();
+ if(!playing||now-lastShot<300)return;
+ lastShot=now;
+ shots.push({x:player.x+player.face*25,y:player.y,vx:player.face*650,dead:false});
+}
+function rescue(){
+ if(!playing)return;
+ hostages.forEach(h=>{
+  if(!h.rescued&&Math.abs(h.x-player.x)<65){
+   h.rescued=true;rescued++;score+=100;
+  }
+ });
+}
+function finish(success){
+ if(!playing)return;
+ playing=false;
+ const panel=document.querySelector(".panel");
+ document.getElementById("overlay").style.display="flex";
+ if(success){
+  if(mission===10){
+   panel.innerHTML=`<h1>OPERATION COMPLETE!</h1><p>All civilians have returned safely. Final score: ${score}</p><button onclick="location.reload()">PLAY AGAIN</button>`;
+  }else{
+   panel.innerHTML=`<h1>MISSION SUCCESS!</h1><p>Mission ${mission} completed. Score: ${score}</p><button id="next">NEXT MISSION</button>`;
+   document.getElementById("next").onclick=()=>{
+    mission++;health=Math.min(100,health+20);
+    document.getElementById("mission").textContent=`MISSION ${mission}: ${names[mission-1]}`;
+    document.getElementById("overlay").style.display="none";
+    reset();playing=true;lastTime=performance.now();
+   };
+  }
+ }else{
+  panel.innerHTML=`<h1>MISSION FAILED</h1><p>Your team needs you. Score: ${score}</p><button onclick="location.reload()">RETRY</button>`;
+ }
+}
+function loop(t){
+ let dt=Math.min((t-lastTime)/1000||0,.04);lastTime=t;
+ update(dt);draw();requestAnimationFrame(loop);
+}
+document.getElementById("start").onclick=()=>{
+ document.getElementById("overlay").style.display="none";
+ document.getElementById("mission").textContent=`MISSION ${mission}: ${names[0]}`;
+ reset();playing=true;lastTime=performance.now();
+};
+addEventListener("keydown",e=>{
+ keys[e.code]=true;
+ if(["Space","ArrowUp"].includes(e.code))e.preventDefault();
+ if(e.code==="Space")fire();
+ if(e.code==="ArrowUp"||e.code==="KeyW")jump();
+ if(e.code==="KeyE")rescue();
+});
+addEventListener("keyup",e=>keys[e.code]=false);
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();keys[k]=true;
+  if(k==="Space")fire();
+  if(k==="ArrowUp")jump();
+  if(k==="KeyE")rescue();
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false));
+});
 reset();requestAnimationFrame(loop);
 })();
 </script>
