@@ -1,0 +1,116 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Operation: Safe Return</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10251c;color:white;font-family:Arial,sans-serif;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;touch-action:none}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;flex-wrap:wrap}
+.pill{background:#10251ddd;border:2px solid #f5c451;border-radius:14px;padding:9px 13px;font-weight:bold;font-size:14px}
+#overlay{position:fixed;inset:0;background:#07170edc;display:flex;align-items:center;justify-content:center;padding:20px}
+.panel{width:min(520px,100%);background:#173b2b;border:3px solid #f5c451;border-radius:22px;padding:25px;text-align:center;box-shadow:0 15px 50px #0008}
+h1{color:#ffd45c;margin:5px 0 12px;font-size:clamp(28px,6vw,48px)}
+p{line-height:1.5;color:#e5f0e7}button{border:0;border-radius:12px;background:#ffc94d;color:#24301b;font-size:17px;font-weight:bold;padding:13px 24px;cursor:pointer;margin:8px}
+#touch{position:fixed;bottom:18px;left:15px;right:15px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.pad,.actions{display:grid;gap:6px;pointer-events:auto}.pad{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px)}.actions{grid-template-columns:repeat(2,58px)}
+#touch button{margin:0;padding:8px;background:#173b2bdc;color:white;border:2px solid #f5c451;font-size:13px;touch-action:none}
+@media(pointer:coarse){#touch{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="pill" id="mission">MISSION 1: JUNGLE RESCUE</div>
+ <div class="pill" id="stats">❤️ 100 | ⭐ 0 | 👥 0/3</div>
+</div>
+<div id="overlay">
+ <div class="panel">
+  <h1>OPERATION:<br>SAFE RETURN</h1>
+  <p id="intro">A rescue team is trapped behind enemy lines. Reach the hostages, protect them and guide everyone to the extraction zone.</p>
+  <p><b>Controls:</b> WASD / Arrow Keys to move · Space to pulse · E to rescue</p>
+  <button id="start">START MISSION</button>
+ </div>
+</div>
+<div id="touch">
+ <div class="pad">
+  <span></span><button data-key="ArrowUp">▲</button><span></span>
+  <button data-key="ArrowLeft">◀</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button>
+ </div>
+ <div class="actions"><button data-key="Space">PULSE</button><button data-key="KeyE">RESCUE</button></div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=960,H=540,player,hostages,enemies,shots,keys={},score=0,health=100,mission=1,rescued=0,playing=false,won=false;
+const names=['JUNGLE RESCUE','DESERT OUTPOST','MOUNTAIN BASE','RIVER FORTRESS','ABANDONED VILLAGE','FOREST PRISON','INDUSTRIAL ZONE','ENEMY HEADQUARTERS','NIGHT RESCUE','FINAL EXTRACTION'];
+let lastShot=0,lastTime=0;
+function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=innerWidth*d;canvas.height=innerHeight*d;W=canvas.width;H=canvas.height;ctx.setTransform(d,0,0,d,0,0);W=innerWidth;H=innerHeight}
+addEventListener('resize',resize);resize();
+function reset(){
+ player={x:90,y:H/2,r:16,speed:220,dir:0};rescued=0;shots=[];
+ hostages=Array.from({length:3},(_,i)=>({x:W*.43+i*65,y:H*.30+(i%2)*H*.35,rescued:false}));
+ enemies=Array.from({length:mission+2},(_,i)=>({x:W*.58+(i%3)*75,y:90+((i*113)%(H-150)),dir:i%2?1:-1,base:90+((i*113)%(H-150)),phase:i}));
+}
+function round(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function text(t,x,y,size=16,color='white'){ctx.fillStyle=color;ctx.font=`bold ${size}px Arial`;ctx.fillText(t,x,y)}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle=mission%2?'#6bbf59':'#d6b76b';ctx.fillRect(0,0,W,H);
+ // cartoon terrain
+ for(let i=0;i<35;i++){let x=(i*173)%W,y=(i*97)%H;ctx.fillStyle=mission%2?'#398447':'#b48b4c';ctx.beginPath();ctx.arc(x,y,12+(i%4)*3,0,7);ctx.fill()}
+ // path
+ ctx.strokeStyle=mission%2?'#b7a16b':'#ead39b';ctx.lineWidth=75;ctx.beginPath();ctx.moveTo(0,H*.52);ctx.bezierCurveTo(W*.3,H*.2,W*.65,H*.8,W,H*.5);ctx.stroke();
+ // cover rocks
+ for(let i=0;i<7;i++){let x=W*(.18+i*.105),y=H*(i%2?.22:.72);round(x,y,45,28,12,'#687c56');round(x+6,y+5,25,8,5,'#87966c')}
+ // extraction
+ ctx.fillStyle='#36d9a0';ctx.globalAlpha=.28;ctx.beginPath();ctx.arc(W-75,H/2,48,0,7);ctx.fill();ctx.globalAlpha=1;
+ text('EXTRACTION',W-130,H/2-58,13,'#063b2c');
+ // hostages
+ hostages.forEach(h=>{if(h.rescued)return;ctx.fillStyle='#f4d4a0';ctx.beginPath();ctx.arc(h.x,h.y-12,9,0,7);ctx.fill();round(h.x-9,h.y-4,18,23,6,'#f0b74e');text('!',h.x-4,h.y-13,13,'#fff')});
+ // enemies
+ enemies.forEach(e=>{ctx.fillStyle='#e45c54';ctx.beginPath();ctx.arc(e.x,e.y-9,11,0,7);ctx.fill();round(e.x-12,e.y,24,23,6,'#9e3434');ctx.fillStyle='#222';ctx.fillRect(e.x-18,e.y+26,36,3)});
+ // shots
+ shots.forEach(s=>{ctx.fillStyle='#75f7ff';ctx.beginPath();ctx.arc(s.x,s.y,6,0,7);ctx.fill()});
+ // player
+ ctx.fillStyle='#f4d5a4';ctx.beginPath();ctx.arc(player.x,player.y-13,11,0,7);ctx.fill();
+ round(player.x-13,player.y-3,26,29,7,'#2376c8');round(player.x-15,player.y-19,30,7,4,'#d8b64b');
+ ctx.fillStyle='#172d27';ctx.fillRect(player.x-7,player.y+24,6,9);ctx.fillRect(player.x+3,player.y+24,6,9);
+ if(hostages.some(h=>!h.rescued&&Math.hypot(h.x-player.x,h.y-player.y)<40))text('PRESS E TO RESCUE',player.x-55,player.y-42,12,'#fff');
+}
+function update(dt){
+ if(!playing)return;
+ let dx=0,dy=0;
+ if(keys.ArrowLeft||keys.KeyA)dx--;if(keys.ArrowRight||keys.KeyD)dx++;
+ if(keys.ArrowUp||keys.KeyW)dy--;if(keys.ArrowDown||keys.KeyS)dy++;
+ if(dx||dy){let l=Math.hypot(dx,dy);player.x+=dx/l*player.speed*dt;player.y+=dy/l*player.speed*dt;player.dir=Math.atan2(dy,dx)}
+ player.x=Math.max(18,Math.min(W-18,player.x));player.y=Math.max(35,Math.min(H-20,player.y));
+ hostages.forEach(h=>{if(h.rescued){h.x+=(player.x-35-h.x)*Math.min(1,dt*3);h.y+=(player.y-h.y)*Math.min(1,dt*3)}});
+ enemies.forEach(e=>{e.y=e.base+Math.sin(performance.now()/700+e.phase)*40;e.x+=e.dir*25*dt;if(e.x<W*.5||e.x>W*.9)e.dir*=-1;
+ if(Math.hypot(e.x-player.x,e.y-player.y)<25){health-=12*dt;if(health<=0)end(false)}});
+ shots.forEach(s=>{s.x+=s.vx*dt;s.y+=s.vy*dt;enemies.forEach((e,i)=>{if(Math.hypot(e.x-s.x,e.y-s.y)<20){enemies.splice(i,1);s.dead=true;score+=10}})});
+ shots=shots.filter(s=>!s.dead&&s.x>0&&s.x<W&&s.y>0&&s.y<H);
+ if(rescued===3&&Math.hypot(player.x-(W-75),player.y-H/2)<48)end(true);
+ document.getElementById('stats').textContent=`❤️ ${Math.max(0,Math.ceil(health))} | ⭐ ${score} | 👥 ${rescued}/3`;
+}
+function pulse(){let now=Date.now();if(!playing||now-lastShot<450)return;lastShot=now;shots.push({x:player.x,y:player.y,vx:Math.cos(player.dir)*430,vy:Math.sin(player.dir)*430})}
+function rescue(){if(!playing)return;hostages.forEach(h=>{if(!h.rescued&&Math.hypot(h.x-player.x,h.y-player.y)<48){h.rescued=true;rescued++;score+=50}})}
+function end(success){
+ playing=false;const panel=document.querySelector('.panel');document.getElementById('overlay').style.display='flex';
+ if(success){if(mission>=10){panel.innerHTML=`<h1>MISSION COMPLETE!</h1><p>You brought everyone home. Final score: ${score}</p><button onclick="location.reload()">PLAY AGAIN</button>`}
+ else panel.innerHTML=`<h1>RESCUE SUCCESS!</h1><p>Mission ${mission} complete! Score: ${score}</p><button id="next">NEXT MISSION</button>`;
+ document.getElementById('next')?.addEventListener('click',()=>{mission++;document.getElementById('mission').textContent=`MISSION ${mission}: ${names[mission-1]}`;document.getElementById('overlay').style.display='none';health=Math.min(100,health+20);reset();playing=true;lastTime=performance.now()});
+ }else panel.innerHTML=`<h1>MISSION FAILED</h1><p>Your team needs you. Score: ${score}</p><button onclick="location.reload()">RETRY</button>`;
+}
+function loop(t){let dt=Math.min((t-lastTime)/1000||0,.04);lastTime=t;update(dt);draw();requestAnimationFrame(loop)}
+document.getElementById('start').onclick=()=>{document.getElementById('overlay').style.display='none';document.getElementById('mission').textContent=`MISSION ${mission}: ${names[0]}`;reset();playing=true;lastTime=performance.now()};
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();pulse()}if(e.code==='KeyE')rescue()});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='Space')pulse();if(k==='KeyE')rescue()});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+reset();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
